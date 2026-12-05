@@ -171,9 +171,9 @@ export function wordWrapLine(line: string, maxWidth: number, preSegmented?: Intl
 			wrapOppIndex = -1;
 		}
 
-		if (gWidth > maxWidth) {
-			// Single atomic segment wider than maxWidth (e.g. paste marker
-			// in a narrow terminal). Re-wrap it at grapheme granularity.
+		if (gWidth > maxWidth && isPasteMarker(grapheme)) {
+			// Paste markers contain multiple graphemes; indivisible wide graphemes
+			// must survive layout and be clipped at display, never recursively re-wrapped.
 
 			// The segment remains logically atomic for cursor
 			// movement / editing — the split is purely visual for word-wrap layout.
@@ -615,12 +615,13 @@ export class Editor implements Component, Focusable {
 			if (layoutLine.bidi) {
 				displayText = markBidiLine(displayText, layoutLine.bidi.paragraph, layoutLine.bidi.start, contentWidth);
 				lineVisibleWidth = visibleWidth(displayText);
-				// At width one there is no separate cell for an end caret. Keep its side of the visual line.
-				if (paddingX === 0 && lineVisibleWidth > contentWidth) {
-					const start = layoutLine.bidi.paragraph.base % 2 ? 0 : lineVisibleWidth - contentWidth;
-					displayText = sliceByColumn(displayText, start, contentWidth, true);
-					lineVisibleWidth = visibleWidth(displayText);
-				}
+			}
+			// A wide grapheme cannot fit in one cell. Clip display only, keeping the caret's side visible.
+			if (lineVisibleWidth > contentWidth + (cursorInPadding ? 1 : 0)) {
+				const start = layoutLine.bidi?.paragraph.base === 1 ? 0 : lineVisibleWidth - contentWidth;
+				displayText = sliceByColumn(displayText, start, contentWidth, true);
+				lineVisibleWidth = visibleWidth(displayText);
+				cursorInPadding = false;
 			}
 			const padding = " ".repeat(Math.max(0, contentWidth - lineVisibleWidth));
 			const lineRightPadding = cursorInPadding ? rightPadding.slice(1) : rightPadding;

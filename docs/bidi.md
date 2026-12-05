@@ -7,9 +7,11 @@ wrapping. Borders, list markers, table columns and fenced code retain their layo
 
 ## Try the fork
 
-Requires Node >=22.19.0. From this checkout:
+Requires Node >=22.19.0. Clone the feature branch, or use this checkout:
 
 ```bash
+git clone --branch feat/bidi https://github.com/mahziyarng98/pi.git pi-bidi
+cd pi-bidi
 npm ci --ignore-scripts
 node packages/tui/test/bidi-demo.ts
 node packages/tui/test/bidi-demo.ts --alt
@@ -30,6 +32,20 @@ This command is separate from an installed `pi`; no global install is needed.
 `PI_BIDI=auto` is the default; `on` forces software rendering and `off` uses native
 terminal behavior. See [terminal setup](../packages/coding-agent/docs/terminal-setup.md#persian-arabic-and-hebrew-text)
 for detection and editing limits.
+
+Kitty requires `force_ltr=yes`; its default RTL word reversal conflicts with
+software visual-order output. `PI_BIDI=on` alone does not fix this. From the
+checkout, open a separate test window without modifying your configuration:
+
+```bash
+kitty -o force_ltr=yes node packages/tui/test/bidi-demo.ts
+# After building the workspace:
+kitty -o force_ltr=yes node packages/coding-agent/dist/cli.js
+```
+
+Default Kitty is unsupported by this path. Use a font containing Arabic
+presentation forms. Individual glyphs remain one terminal cell each; appearance
+depends on the font and does not match full browser shaping in every font.
 
 ## How it works
 
@@ -58,6 +74,18 @@ node --test test/*.test.ts
 Focused tests cover mixed scripts, continuation direction, brackets and digits,
 joining and ZWNJ/ZWJ, graphemes, ANSI and OSC8 styles, caret mapping in both screen
 modes, clipping, overlays, prose structure, resizing and logical submission.
+
+Graphical captures of the demo used a temporary DejaVu Sans Mono font override:
+
+| Terminal | Capture | Observed requirement |
+|---|---|---|
+| Alacritty 0.17.0 | [Demo](assets/bidi/alacritty.png) | Software order; font affects connections |
+| foot 1.28.0 | [Demo](assets/bidi/foot.png) | Software order; font affects connections |
+| Ghostty 1.4.0 | [Demo](assets/bidi/ghostty.png) | Software order; font affects connections |
+| Kitty 0.49.2 | [Demo](assets/bidi/kitty-force-ltr.png) | `force_ltr=yes`; default Kitty fails |
+
+These demonstrate paragraph order, fixed layout and the display limits of that
+font. Native VTE/Konsole/mlterm behavior has not been graphically verified.
 
 ## Upstream submission
 

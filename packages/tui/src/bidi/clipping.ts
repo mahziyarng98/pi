@@ -57,6 +57,7 @@ export function sliceBidiLine(
 			text +=
 				bidiMarker({ base: part.data.base, levels, shaped: logical.map((glyph) => glyph.shaped).join("") }) +
 				body +
+				`\x1b[0m\x1b]8;;\x07${part.finalStyle}` +
 				BIDI_END;
 		}
 		tracker.clear();

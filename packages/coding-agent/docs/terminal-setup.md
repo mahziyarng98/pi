@@ -27,8 +27,9 @@ English words and numbers keep their own order. English paragraphs stay left to
 right. This affects terminal display; prompts and saved sessions keep the original
 Unicode text. Fenced code blocks keep source order.
 
-Software BiDi rendering is automatic on Kitty, Alacritty, foot, Ghostty, WezTerm
-and unknown terminals. VTE, Konsole and mlterm are treated as native BiDi terminals.
+Software BiDi rendering is automatic on Alacritty, foot, Ghostty, WezTerm
+and unknown terminals. Kitty requires the additional setting below. VTE, Konsole
+and mlterm are treated as native BiDi terminals.
 Terminal options, SSH and multiplexers can make detection inaccurate:
 
 ```bash
@@ -45,6 +46,20 @@ continues to use logical text.
 ## Kitty
 
 Kitty supports the required keyboard protocol without additional configuration.
+
+For software Persian/Arabic/Hebrew display, Kitty requires `force_ltr=yes`. By
+default, Kitty reverses RTL words even after Pi has reordered them. Pi cannot
+detect or change this option; `PI_BIDI=on` alone does not correct the result.
+Default Kitty is unsupported by this BiDi path. Launch a separate window with:
+
+```bash
+kitty -o force_ltr=yes pi
+```
+
+From a built source checkout, use
+`kitty -o force_ltr=yes node packages/coding-agent/dist/cli.js` instead. This
+applies the option only to the new window. Use a font with Arabic presentation
+forms; correct direction and glyph appearance are separate requirements.
 
 ## iTerm2
 

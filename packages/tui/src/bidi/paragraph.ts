@@ -1,4 +1,5 @@
 // Resolve paragraph direction before wrapping; defer display changes until terminal output.
+import type { BidiCharTypeName } from "bidi-js";
 import { AnsiCodeTracker, extractAnsiCode, stripTerminalSequences, visibleWidth, wrapTextWithAnsi } from "../utils.ts";
 import { shapeArabic } from "./arabic.ts";
 import { BIDI_END, bidiMarker } from "./markers.ts";
@@ -14,6 +15,32 @@ export interface BidiParagraph {
 const bidiCandidate =
 	/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff\u200e\u200f\u202a-\u202e\u2066-\u2069\u{10800}-\u{10fff}\u{1e800}-\u{1eeff}]/u;
 
+const bidiRepresentatives: Record<BidiCharTypeName, string> = {
+	L: "a",
+	R: "א",
+	AL: "ا",
+	EN: "0",
+	AN: "\u0660",
+	ES: "+",
+	ET: "$",
+	CS: ",",
+	B: "\n",
+	S: "\t",
+	WS: " ",
+	ON: "\ufffc",
+	BN: "\u00ad",
+	NSM: "\u0300",
+	LRO: "\u202d",
+	RLO: "\u202e",
+	LRE: "\u202a",
+	RLE: "\u202b",
+	PDF: "\u202c",
+	LRI: "\u2066",
+	RLI: "\u2067",
+	FSI: "\u2068",
+	PDI: "\u2069",
+};
+
 /** Resolve a complete logical paragraph, with an allocation-free path for ordinary LTR text. */
 export function analyzeBidiParagraph(text: string): BidiParagraph | undefined {
 	if (!bidiCandidate.test(text)) return undefined;
@@ -22,19 +49,7 @@ export function analyzeBidiParagraph(text: string): BidiParagraph | undefined {
 	// bidi-js 1.1 indexes UTF-16 units. Represent supplementary characters by two BMP characters
 	// of the same BiDi class so surrogate halves cannot introduce a false strong LTR direction.
 	const analysis = plain.replace(/[\u{10000}-\u{10ffff}]/gu, (char) => {
-		const type = bidi.getBidiCharTypeName(char);
-		const representative =
-			type === "R"
-				? "א"
-				: type === "AL"
-					? "ا"
-					: type === "NSM"
-						? "\u0300"
-						: type === "EN"
-							? "0"
-							: type === "ON"
-								? "\ufffc"
-								: "a";
+		const representative = bidiRepresentatives[bidi.getBidiCharTypeName(char)];
 		return representative + representative;
 	});
 	const resolved = bidi.getEmbeddingLevels(analysis, "auto");
@@ -47,15 +62,22 @@ export function analyzeBidiParagraph(text: string): BidiParagraph | undefined {
 }
 
 /** Mark a logical slice, retaining paragraph levels and joining context across soft wraps. */
-export function markBidiLine(text: string, paragraph: BidiParagraph, start: number, width: number): string {
+export function markBidiLine(
+	text: string,
+	paragraph: BidiParagraph,
+	start: number,
+	width: number,
+	sourceLength?: number,
+): string {
 	const plain = stripTerminalSequences(text);
+	const sourceEnd = start + (sourceLength ?? plain.length);
 	const padding = paragraph.base % 2 ? " ".repeat(Math.max(0, width - visibleWidth(text))) : "";
 	const levels = new Uint8Array(plain.length + padding.length).fill(paragraph.base);
-	levels.set(paragraph.levels.subarray(start, start + plain.length));
+	levels.set(paragraph.levels.subarray(start, sourceEnd));
 	// UBA L1: trailing whitespace and formatting controls take the paragraph level on each display line.
 	const trailing = /[\s\u200e\u200f\u202a-\u202e\u2066-\u2069]*$/.exec(plain)![0].length;
 	levels.fill(paragraph.base, plain.length - trailing);
-	const shaped = paragraph.shaped.slice(start, start + plain.length).padEnd(plain.length, " ") + padding;
+	const shaped = paragraph.shaped.slice(start, sourceEnd).padEnd(plain.length, " ") + padding;
 	return bidiMarker({ base: paragraph.base, levels, shaped }) + text + padding + BIDI_END;
 }
 

@@ -23,6 +23,7 @@ export function detectBidiTerminal(env: NodeJS.ProcessEnv): BidiTerminal {
 			native = true;
 		}
 	}
+	// Kitty needs force_ltr=yes for visual-order output; its environment does not expose that setting.
 	const mode = env.PI_BIDI === "off" ? "off" : env.PI_BIDI === "on" ? "software" : native ? "native" : "software";
 	return { terminal, mode };
 }

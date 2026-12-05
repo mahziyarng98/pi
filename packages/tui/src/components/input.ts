@@ -438,7 +438,7 @@ export class Input implements Component, Focusable {
 			const cursorChar = renderFakeCursor(this.placeholderStyle(atCursor));
 			let textWithCursor = marker + cursorChar + this.placeholderStyle(afterCursor);
 			const paragraph = analyzeBidiParagraph(this.placeholder);
-			if (paragraph) textWithCursor = markBidiLine(textWithCursor, paragraph, 0, availableWidth);
+			if (paragraph) textWithCursor = markBidiLine(textWithCursor, paragraph, 0, availableWidth, placeholder.length);
 			const padding = " ".repeat(Math.max(0, availableWidth - visibleWidth(textWithCursor)));
 			return [this.prompt + textWithCursor + padding];
 		}
@@ -499,7 +499,13 @@ export class Input implements Component, Focusable {
 		let textWithCursor = beforeCursor + marker + cursorChar + afterCursor;
 		const paragraph = analyzeBidiParagraph(this.value);
 		if (paragraph)
-			textWithCursor = markBidiLine(textWithCursor, paragraph, this.cursor - cursorDisplay, availableWidth);
+			textWithCursor = markBidiLine(
+				textWithCursor,
+				paragraph,
+				this.cursor - cursorDisplay,
+				availableWidth,
+				visibleText.length,
+			);
 
 		// Calculate visual width
 		const visualLength = visibleWidth(textWithCursor);

@@ -26,11 +26,20 @@ borders, bullets and table columns keep their positions. Fenced code keeps sourc
 order. Editor state, submissions and session text remain logical Unicode.
 
 `PI_BIDI=auto` (default) uses software reordering and width-preserving Arabic
-presentation forms on terminals without native BiDi, including Kitty, Alacritty,
-foot, Ghostty and WezTerm. VTE, Konsole and mlterm hints select native output.
+presentation forms on terminals without native BiDi, including Alacritty, foot,
+Ghostty and WezTerm. VTE, Konsole and mlterm hints select native output.
 Terminal versions and user options vary; detection through SSH and multiplexers
 is heuristic. Use `PI_BIDI=on` to force software rendering, or `PI_BIDI=off` to
 keep terminal-native behavior. Set the variable before starting the process.
+
+Kitty also selects software rendering, but requires `force_ltr=yes`. Its default
+word-level RTL reversal reverses Pi's visual output a second time. Neither
+automatic detection nor `PI_BIDI=on` changes that setting. Default Kitty is
+unsupported by this rendering path. Try a separate window without editing config:
+
+```bash
+kitty -o force_ltr=yes node packages/tui/test/bidi-demo.ts
+```
 
 Arrow keys edit in logical order. Visual arrow navigation, pointer placement in
 RTL inputs, and word selection at visual RTL coordinates are not implemented.
