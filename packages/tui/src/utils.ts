@@ -1,4 +1,6 @@
 import { eastAsianWidth } from "get-east-asian-width";
+import { sliceBidiLine } from "./bidi/clipping.ts";
+import { BIDI_START } from "./bidi/markers.ts";
 
 // segmenters (shared instance)
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -676,7 +678,7 @@ function getActiveOsc8Close(prefix: string): string {
 /**
  * Track active ANSI SGR codes to preserve styling across line breaks.
  */
-class AnsiCodeTracker {
+export class AnsiCodeTracker {
 	// Track individual attributes separately so we can reset them specifically
 	private bold = false;
 	private dim = false;
@@ -1280,6 +1282,18 @@ export function truncateToWidth(
 	if (text.length === 0) {
 		return pad ? " ".repeat(maxWidth) : "";
 	}
+	if (text.includes(BIDI_START) && visibleWidth(text) > maxWidth) {
+		const clippedEllipsis = truncateFragmentToWidth(ellipsis, maxWidth);
+		const prefix = sliceWithWidth(text, 0, maxWidth - clippedEllipsis.width, true);
+		return finalizeTruncatedResult(
+			prefix.text,
+			prefix.width,
+			clippedEllipsis.text,
+			clippedEllipsis.width,
+			maxWidth,
+			pad,
+		);
+	}
 
 	const ellipsisWidth = visibleWidth(ellipsis);
 	if (ellipsisWidth >= maxWidth) {
@@ -1421,6 +1435,7 @@ export function sliceWithWidth(
 	strict = false,
 ): { text: string; width: number } {
 	if (length <= 0) return { text: "", width: 0 };
+	if (line.includes(BIDI_START)) return sliceBidiLine(line, startCol, length, strict);
 	const endCol = startCol + length;
 	let result = "",
 		resultWidth = 0,
@@ -1497,6 +1512,11 @@ export function extractSegments(
 	afterLen: number,
 	strictAfter = false,
 ): { before: string; beforeWidth: number; after: string; afterWidth: number } {
+	if (line.includes(BIDI_START)) {
+		const before = sliceWithWidth(line, 0, beforeEnd, true);
+		const after = sliceWithWidth(line, afterStart, afterLen, strictAfter);
+		return { before: before.text, beforeWidth: before.width, after: after.text, afterWidth: after.width };
+	}
 	let before = "",
 		beforeWidth = 0,
 		after = "",

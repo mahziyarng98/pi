@@ -14,6 +14,41 @@ Minimal terminal UI framework with differential rendering and synchronized outpu
 - **Built-in Components**: Text, TruncatedText, Input, Editor, Markdown, Loader, SelectList, SettingsList, MouseRegion, Spacer, Image, Box, Container, VStack, HStack, ScrollView
 - **Inline Images**: Renders images in terminals that support Kitty or iTerm2 graphics protocols
 - **Autocomplete Support**: File paths and slash commands
+- **Bidirectional Text**: Automatic Persian/Arabic/Hebrew paragraph direction in prose and input
+
+## Persian, Arabic and Hebrew
+
+`Text`, prose in `Markdown`, `Editor`, and `Input` resolve paragraph direction from
+the first strong Unicode character. For example, `سلام من deep seek هستم` reads
+right to left with `deep seek` intact; `hi im deepseek` stays left to right. Soft
+wraps retain the paragraph's direction. RTL prose aligns within its content area;
+borders, bullets and table columns keep their positions. Fenced code keeps source
+order. Editor state, submissions and session text remain logical Unicode.
+
+`PI_BIDI=auto` (default) uses software reordering and width-preserving Arabic
+presentation forms on terminals without native BiDi, including Kitty, Alacritty,
+foot, Ghostty and WezTerm. VTE, Konsole and mlterm hints select native output.
+Terminal versions and user options vary; detection through SSH and multiplexers
+is heuristic. Use `PI_BIDI=on` to force software rendering, or `PI_BIDI=off` to
+keep terminal-native behavior. Set the variable before starting the process.
+
+Arrow keys edit in logical order. Visual arrow navigation, pointer placement in
+RTL inputs, and word selection at visual RTL coordinates are not implemented.
+Terminal-owned selection copies visual text; application selection retains logical
+text for selected cells. Font coverage still determines glyph appearance. This is
+one-to-one Arabic joining, without lam-alef contraction or full OpenType shaping.
+
+Run the local demo without model credentials:
+
+```bash
+node packages/tui/test/bidi-demo.ts
+node packages/tui/test/bidi-demo.ts --alt
+```
+
+The joining table is generated from Unicode 16.0.0 by
+`scripts/generate-arabic-data.mjs`; its input hashes are checked. Unicode data is
+covered by [Unicode License V3](src/bidi/UNICODE-LICENSE.txt). The UBA dependency,
+`bidi-js` 1.1.0, is MIT licensed and implements Unicode 13.0.0.
 
 ## Quick Start
 

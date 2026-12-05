@@ -19,6 +19,29 @@ Pi uses extended-key protocols so terminals can distinguish combinations such as
 
 Use `/hotkeys` to inspect Pi's active shortcuts. See [Keybindings](keybindings.md) to change them.
 
+## Persian, Arabic and Hebrew text
+
+Pi automatically resolves the direction of text paragraphs and inputs. A Persian
+paragraph reads right to left, including its wrapped continuations, while embedded
+English words and numbers keep their own order. English paragraphs stay left to
+right. This affects terminal display; prompts and saved sessions keep the original
+Unicode text. Fenced code blocks keep source order.
+
+Software BiDi rendering is automatic on Kitty, Alacritty, foot, Ghostty, WezTerm
+and unknown terminals. VTE, Konsole and mlterm are treated as native BiDi terminals.
+Terminal options, SSH and multiplexers can make detection inaccurate:
+
+```bash
+PI_BIDI=on pi     # Force software reordering and Arabic joining
+PI_BIDI=off pi    # Use the terminal's own rendering
+```
+
+Unset `PI_BIDI`, or use `auto`, for automatic detection. Use a font containing
+Arabic presentation forms. Arrow keys still move through logical text; pointer
+placement and word selection in RTL inputs are not yet mapped to visual order.
+Terminal-owned copy returns the visual character order. Pi's session/message copy
+continues to use logical text.
+
 ## Kitty
 
 Kitty supports the required keyboard protocol without additional configuration.

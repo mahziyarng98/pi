@@ -1,5 +1,6 @@
 import { Marked, type Token, Tokenizer, type TokenizerExtension, type Tokens, type TokensList } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
+import { analyzeBidiParagraph, wrapBidiTextWithAnsi } from "../bidi/paragraph.ts";
 import { renderLatex } from "../latex.ts";
 import { getCapabilities, hyperlink, isImageLine } from "../terminal-image.ts";
 import type { Component } from "../tui.ts";
@@ -603,8 +604,10 @@ export class Markdown implements Component {
 				};
 
 				const headingText = this.renderInlineTokens(token.tokens || [], headingStyleContext);
-				const styledHeading = headingLevel >= 3 ? headingStyleFn(headingPrefix) + headingText : headingText;
-				lines.push(styledHeading);
+				const prefix = headingLevel >= 3 ? headingStyleFn(headingPrefix) : "";
+				for (const line of this.wrapProse(headingText, Math.max(1, width - visibleWidth(prefix)))) {
+					lines.push(prefix + line);
+				}
 				if (nextTokenType && nextTokenType !== "space") {
 					lines.push(""); // Add spacing after headings (unless space token follows)
 				}
@@ -613,7 +616,7 @@ export class Markdown implements Component {
 
 			case "paragraph": {
 				const paragraphText = this.renderInlineTokens(token.tokens || [], styleContext);
-				lines.push(paragraphText);
+				lines.push(...this.wrapProse(paragraphText, width));
 				// Don't add spacing if next token is space or list
 				if (nextTokenType && nextTokenType !== "list" && nextTokenType !== "space") {
 					lines.push("");
@@ -622,7 +625,7 @@ export class Markdown implements Component {
 			}
 
 			case "text":
-				lines.push(this.renderInlineTokens([token], styleContext));
+				lines.push(...this.wrapProse(this.renderInlineTokens([token], styleContext), width));
 				break;
 
 			case "latexBlock": {
@@ -779,6 +782,11 @@ export class Markdown implements Component {
 		}
 
 		return lines;
+	}
+
+	private wrapProse(text: string, width: number): string[] {
+		// LTR blocks keep the original outer wrapping path, including heading prefixes and ANSI resets.
+		return analyzeBidiParagraph(text) ? wrapBidiTextWithAnsi(text, width) : [text];
 	}
 
 	private renderInlineTokens(tokens: Token[], styleContext?: InlineStyleContext): string {
@@ -987,7 +995,7 @@ export class Markdown implements Component {
 	 * consistently with the rest of the renderer.
 	 */
 	private wrapCellText(text: string, maxWidth: number, stylePrefix = ""): string[] {
-		const lines = wrapTextWithAnsi(text, Math.max(1, maxWidth));
+		const lines = wrapBidiTextWithAnsi(text, Math.max(1, maxWidth));
 		return lines.map((line, index) => {
 			// Reset text styles after each non-final fragment, then restore the surrounding style before padding and borders.
 			const styleReset = index < lines.length - 1 ? "\x1b[22;23;24;25;27;28;29;39m" : "";

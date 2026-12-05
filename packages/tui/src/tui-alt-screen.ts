@@ -4,6 +4,8 @@ import {
 	type AltScreenSearchMatch,
 	getAltScreenSearchMatchKey,
 } from "./alt-screen-search.ts";
+import { BIDI_START } from "./bidi/markers.ts";
+import { highlightLogicalColumns, renderBidiLine } from "./bidi/render.ts";
 import { AltScreenFlashContainer } from "./components/alt-screen-flash.ts";
 import { ScrollView } from "./components/scroll-view.ts";
 import { getKeybindings } from "./keybindings.ts";
@@ -213,6 +215,7 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 	readonly mode = "fullscreen" as const;
 	readonly [VIEWPORT_TUI] = true as const;
 	private previousScreen: string[] = [];
+	private previousLogicalScreen: string[] = [];
 	private lastDocument: string[] = [];
 	private previousScreenWidth = 0;
 	private previousScreenHeight = 0;
@@ -418,7 +421,7 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 		} else {
 			const width = Math.max(1, this.terminal.columns);
 			const documentLines = this.resolveFakeCursors(this.render(width)).map((line) =>
-				line.replace(OSC133_ZONE_PREFIX, ""),
+				renderBidiLine(line.replace(OSC133_ZONE_PREFIX, "")),
 			);
 			this.lastDocument = this.applyLineResets(documentLines.map((line) => line.replaceAll(CURSOR_MARKER, ""))).map(
 				(line) => (isImageLine(line) || visibleWidth(line) <= width ? line : sliceByColumn(line, 0, width, true)),
@@ -504,6 +507,7 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 
 	protected override resetRenderState(): void {
 		this.previousScreen = [];
+		this.previousLogicalScreen = [];
 		this.previousScreenWidth = 0;
 		this.previousScreenHeight = 0;
 		this.currentLayout = undefined;
@@ -1465,7 +1469,7 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 	private getActiveSelectionText(): string | undefined {
 		const selection = this.getSelectionBounds();
 		if (!selection) return undefined;
-		let sourceLines: readonly string[] = this.previousScreen;
+		let sourceLines: readonly string[] = this.previousLogicalScreen;
 		if (selection.start.scrollView) {
 			if (!this.currentLayout) return undefined;
 			const box = getScrollViewBox(this.currentLayout, selection.start.scrollView);
@@ -1584,6 +1588,12 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 				const startCol = Math.min(range.startCol, lineWidth);
 				const endCol = Math.min(range.endCol, lineWidth);
 				if (endCol <= startCol) continue;
+				if (line.includes(BIDI_START)) {
+					line = highlightLogicalColumns(line, startCol, endCol, (text) =>
+						this.applySearchTextHighlight(text, range.current),
+					);
+					continue;
+				}
 				const before = sliceByColumn(line, 0, startCol, true);
 				const highlighted = sliceByColumn(line, startCol, endCol - startCol, true);
 				const after = sliceByColumn(line, endCol, Math.max(0, lineWidth - endCol), true);
@@ -1722,6 +1732,8 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 		if (screen.length > height) screen = screen.slice(screen.length - height);
 		screen = this.applySelection(screen, nextLayout);
 		screen = this.compositeFlashes(screen, width, height);
+		this.previousLogicalScreen = screen;
+		screen = screen.map((line) => renderBidiLine(line));
 
 		const cursorPos = this.extractCursorPosition(screen, height);
 		screen = this.applyLineResets(screen).map((line) => {

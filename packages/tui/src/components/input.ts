@@ -1,3 +1,4 @@
+import { analyzeBidiParagraph, markBidiLine } from "../bidi/paragraph.ts";
 import { getKeybindings } from "../keybindings.ts";
 import { decodePrintableKey } from "../keys.ts";
 import { KillRing } from "../kill-ring.ts";
@@ -435,7 +436,9 @@ export class Input implements Component, Focusable {
 			const afterCursor = placeholder.slice(atCursor.length);
 			const marker = this.focused ? CURSOR_MARKER : "";
 			const cursorChar = renderFakeCursor(this.placeholderStyle(atCursor));
-			const textWithCursor = marker + cursorChar + this.placeholderStyle(afterCursor);
+			let textWithCursor = marker + cursorChar + this.placeholderStyle(afterCursor);
+			const paragraph = analyzeBidiParagraph(this.placeholder);
+			if (paragraph) textWithCursor = markBidiLine(textWithCursor, paragraph, 0, availableWidth);
 			const padding = " ".repeat(Math.max(0, availableWidth - visibleWidth(textWithCursor)));
 			return [this.prompt + textWithCursor + padding];
 		}
@@ -493,7 +496,10 @@ export class Input implements Component, Focusable {
 
 		// TUI draws the fake cursor in reverse video, or omits it when the hardware cursor is shown
 		const cursorChar = renderFakeCursor(atCursor);
-		const textWithCursor = beforeCursor + marker + cursorChar + afterCursor;
+		let textWithCursor = beforeCursor + marker + cursorChar + afterCursor;
+		const paragraph = analyzeBidiParagraph(this.value);
+		if (paragraph)
+			textWithCursor = markBidiLine(textWithCursor, paragraph, this.cursor - cursorDisplay, availableWidth);
 
 		// Calculate visual width
 		const visualLength = visibleWidth(textWithCursor);

@@ -1,4 +1,5 @@
 import type { AutocompleteProvider, AutocompleteSuggestions } from "../autocomplete.ts";
+import { analyzeBidiParagraph, type BidiParagraph, markBidiLine } from "../bidi/paragraph.ts";
 import { getKeybindings } from "../keybindings.ts";
 import { decodePrintableKey, matchesKey } from "../keys.ts";
 import { KillRing } from "../kill-ring.ts";
@@ -233,6 +234,7 @@ interface LayoutLine {
 	text: string;
 	hasCursor: boolean;
 	cursorPos?: number;
+	bidi?: { paragraph: BidiParagraph; start: number };
 }
 
 export interface EditorTheme {
@@ -610,6 +612,16 @@ export class Editor implements Component, Focusable {
 			}
 
 			// Calculate padding based on actual visible width
+			if (layoutLine.bidi) {
+				displayText = markBidiLine(displayText, layoutLine.bidi.paragraph, layoutLine.bidi.start, contentWidth);
+				lineVisibleWidth = visibleWidth(displayText);
+				// At width one there is no separate cell for an end caret. Keep its side of the visual line.
+				if (paddingX === 0 && lineVisibleWidth > contentWidth) {
+					const start = layoutLine.bidi.paragraph.base % 2 ? 0 : lineVisibleWidth - contentWidth;
+					displayText = sliceByColumn(displayText, start, contentWidth, true);
+					lineVisibleWidth = visibleWidth(displayText);
+				}
+			}
 			const padding = " ".repeat(Math.max(0, contentWidth - lineVisibleWidth));
 			const lineRightPadding = cursorInPadding ? rightPadding.slice(1) : rightPadding;
 
@@ -986,6 +998,7 @@ export class Editor implements Component, Focusable {
 		// Process each logical line
 		for (let i = 0; i < this.state.lines.length; i++) {
 			const line = this.state.lines[i] || "";
+			const paragraph = analyzeBidiParagraph(line);
 			const isCurrentLine = i === this.state.cursorLine;
 			const lineVisibleWidth = visibleWidth(line);
 
@@ -996,11 +1009,13 @@ export class Editor implements Component, Focusable {
 						text: line,
 						hasCursor: true,
 						cursorPos: this.state.cursorCol,
+						bidi: paragraph ? { paragraph, start: 0 } : undefined,
 					});
 				} else {
 					layoutLines.push({
 						text: line,
 						hasCursor: false,
+						bidi: paragraph ? { paragraph, start: 0 } : undefined,
 					});
 				}
 			} else {
@@ -1044,11 +1059,13 @@ export class Editor implements Component, Focusable {
 							text: chunk.text,
 							hasCursor: true,
 							cursorPos: adjustedCursorPos,
+							bidi: paragraph ? { paragraph, start: chunk.startIndex } : undefined,
 						});
 					} else {
 						layoutLines.push({
 							text: chunk.text,
 							hasCursor: false,
+							bidi: paragraph ? { paragraph, start: chunk.startIndex } : undefined,
 						});
 					}
 				}
